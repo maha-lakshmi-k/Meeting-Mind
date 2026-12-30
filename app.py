@@ -1,576 +1,1040 @@
 import streamlit as st
-import tempfile
+import json
 import os
-import whisper
+import tempfile
+import io
+import html
 
+from pathlib import Path
 from extract import extract_meeting_info
+
+
+# =========================
+# PAGE CONFIGURATION
+# =========================
 
 st.set_page_config(
     page_title="Meeting Mind",
-    page_icon="🧠",
-    layout="wide"
+    page_icon="M",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
-import streamlit.components.v1 as components
+
+
+# =========================
+# PROFESSIONAL UI DESIGN
+# =========================
 
 st.markdown("""
 <style>
 
-/* ===== MAIN BACKGROUND ===== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
+/* MAIN BACKGROUND */
+
 .stApp {
-    background:
-        radial-gradient(ellipse at 100% 0%,
-            #B7C9FF 0%, transparent 38%),
-        radial-gradient(ellipse at 0% 100%,
-            #E8CFA0 0%, transparent 35%),
-        linear-gradient(135deg,
-            #FFF8ED, #E8EDFF, #F5E8D2);
-    color: #142044 !important;
+    background: #F5F3ED;
 }
 
-/* Decorative background pattern */
-.stApp::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    background:
-        repeating-linear-gradient(
-            125deg,
-            transparent 0px,
-            transparent 55px,
-            rgba(35, 60, 150, 0.035) 56px,
-            transparent 58px
-        );
-    z-index: 0;
+[data-testid="stMainBlockContainer"] {
+    max-width: 1450px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
 }
 
-/* ===== SIDEBAR ===== */
+/* SIDEBAR */
+
 [data-testid="stSidebar"] {
     background: linear-gradient(
-        165deg,
-        #071438,
-        #142B75,
-        #254BC0
-    ) !important;
-    border-right: 3px solid #D4AF37;
+        165deg, #101A40, #172F76
+    );
+    border-right: 1px solid #344D94;
 }
 
-[data-testid="stSidebar"] * {
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label {
+    color: #F5F0E5 !important;
+}
+
+/* SIDEBAR BUTTONS */
+
+[data-testid="stSidebar"] .stButton button {
+    background: #233B80 !important;
+    border: 1px solid #40579B !important;
+    border-radius: 10px;
+    min-height: 44px;
+    transition: all 0.25s ease;
+}
+
+[data-testid="stSidebar"] .stButton button p,
+[data-testid="stSidebar"] .stButton button span {
     color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
 }
 
-/* ===== GENERAL TEXT ===== */
+[data-testid="stSidebar"] .stButton button:hover {
+    background: #3654A5 !important;
+    transform: translateX(3px);
+}
+
+/* ACTIVE NAVIGATION */
+
+[data-testid="stSidebar"] .stButton button[kind="primary"] {
+    background: #F1E8D5 !important;
+    border: 1px solid #F1E8D5 !important;
+}
+
+[data-testid="stSidebar"] .stButton button[kind="primary"] p,
+[data-testid="stSidebar"] .stButton button[kind="primary"] span {
+    color: #172D68 !important;
+    -webkit-text-fill-color: #172D68 !important;
+}
+
+/* MAIN WORKSPACE TEXT */
+
+[data-testid="stMain"] h1,
+[data-testid="stMain"] h2,
+[data-testid="stMain"] h3 {
+    color: #172D68 !important;
+}
+
 [data-testid="stMain"] p,
 [data-testid="stMain"] label,
-[data-testid="stMain"] span {
-    color: #142044;
+[data-testid="stMain"] label p {
+    color: #26385C !important;
+    -webkit-text-fill-color: #26385C !important;
 }
 
-/* ===== HEADINGS ===== */
-h1, h2, h3 {
-    color: #10265D !important;
-    font-weight: 750 !important;
-}
+/* INPUT FIELDS */
 
-/* ===== BUTTONS ===== */
-.stButton > button,
-.stDownloadButton > button,
-[data-testid="stFileUploader"] button {
-    background: linear-gradient(
-        135deg, #102A83, #304FFE
-    ) !important;
-
-    color: #FFFFFF !important;
-    border: 2px solid #D4AF37 !important;
-    border-radius: 12px !important;
-    padding: 12px 25px !important;
-    font-weight: 700 !important;
-    box-shadow: 0 5px 15px rgba(16,42,131,0.25);
-    transition: all 0.3s ease;
-}
-
-.stButton > button *,
-.stDownloadButton > button *,
-[data-testid="stFileUploader"] button * {
-    color: #FFFFFF !important;
-}
-
-.stButton > button:hover,
-.stDownloadButton > button:hover {
-    background: linear-gradient(
-        135deg, #304FFE, #142B75
-    ) !important;
-    border-color: #FFD978 !important;
-    transform: translateY(-3px);
-    box-shadow: 0 0 22px rgba(212,175,55,0.65);
-}
-
-/* ===== INPUT BOXES ===== */
-.stTextArea textarea,
-.stTextInput input {
+[data-testid="stTextArea"] textarea,
+[data-testid="stTextInput"] input {
     background: #FFFFFF !important;
-    color: #142044 !important;
-    border: 2px solid #8294D6 !important;
+    color: #18284B !important;
+    -webkit-text-fill-color: #18284B !important;
     border-radius: 12px !important;
 }
 
-.stTextArea textarea:focus,
-.stTextInput input:focus {
-    border-color: #304FFE !important;
-    box-shadow: 0 0 12px rgba(48,79,254,0.25);
+textarea::placeholder,
+input::placeholder {
+    color: #78849A !important;
+    -webkit-text-fill-color: #78849A !important;
 }
 
-/* ===== RADIO BUTTONS ===== */
-[data-testid="stRadio"] label,
-[data-testid="stRadio"] label * {
-    color: #142044 !important;
+/* RADIO OPTIONS */
+
+[data-testid="stRadio"] label p {
+    color: #172D68 !important;
+    -webkit-text-fill-color: #172D68 !important;
     font-weight: 600 !important;
 }
 
-/* ===== TABS ===== */
-.stTabs [data-baseweb="tab"] {
-    background: #E0E6FF !important;
-    border-radius: 10px !important;
-    padding: 10px 18px !important;
-    margin-right: 5px;
+/* MAIN BUTTONS */
+
+[data-testid="stMain"] .stButton button,
+[data-testid="stMain"] .stDownloadButton button {
+    border-radius: 12px;
+    min-height: 46px;
+    transition: all 0.25s ease;
 }
 
-.stTabs [data-baseweb="tab"] * {
-    color: #142044 !important;
-    font-weight: 600 !important;
+[data-testid="stMain"] .stButton button[kind="primary"] {
+    background: #2546A5 !important;
+    border: none !important;
 }
 
-.stTabs [aria-selected="true"] {
-    background: #183A9E !important;
-    border-bottom: 3px solid #D4AF37 !important;
-}
-
-.stTabs [aria-selected="true"] * {
+[data-testid="stMain"] .stButton button[kind="primary"] p {
     color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
 }
 
-/* ===== METRIC CARDS ===== */
+[data-testid="stMain"] .stButton button[kind="secondary"] {
+    background: #FFFFFF !important;
+    border: 1px solid #D0D7E7 !important;
+}
+
+[data-testid="stMain"] .stButton button[kind="secondary"] p {
+    color: #203B82 !important;
+    -webkit-text-fill-color: #203B82 !important;
+}
+
+.stButton button:hover,
+.stDownloadButton button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px #233B8025;
+}
+
+/* HERO SECTION */
+
+.hero {
+    background: linear-gradient(
+        120deg, #101D50, #2446A3, #4265C0
+    );
+    padding: 36px;
+    border-radius: 24px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 24px;
+    animation: fadeUp 0.5s ease;
+}
+
+.hero h1 {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    font-size: 44px;
+    margin: 8px 0;
+}
+
+.hero p {
+    color: #E2E8FF !important;
+    -webkit-text-fill-color: #E2E8FF !important;
+    font-size: 16px;
+}
+
+.hero::after {
+    content: "";
+    position: absolute;
+    width: 220px;
+    height: 220px;
+    right: -40px;
+    top: -80px;
+    border-radius: 50%;
+    border: 1px solid #FFFFFF40;
+    box-shadow:
+        0 0 0 25px #FFFFFF10,
+        0 0 0 50px #FFFFFF08;
+    pointer-events: none;
+}
+
+.eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #E9DAB9;
+}
+
+/* RESULT PANELS */
+
+.result-panel {
+    background: #FFFFFF;
+    border: 1px solid #DCE2EE;
+    border-radius: 22px;
+    padding: 30px;
+    margin-top: 16px;
+    box-shadow: 0 10px 35px #172D6812;
+    animation: zoomIn 0.4s ease-out;
+}
+
+.result-panel h2 {
+    margin: 10px 0 18px;
+    color: #172D68 !important;
+}
+
+.result-panel p {
+    font-size: 16px;
+    line-height: 1.8;
+    color: #34425E !important;
+    white-space: pre-wrap;
+}
+
+.section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #6075A5;
+}
+
+/* METRIC CARDS */
+
 [data-testid="stMetric"] {
-    background: #FFFFFF !important;
-    border: 1px solid #C7B16A;
+    background: #FFFFFF;
+    border: 1px solid #DCE2EE;
     border-radius: 18px;
     padding: 20px;
-    box-shadow: 0 5px 18px rgba(20,40,90,0.12);
+    box-shadow: 0 4px 15px #172D680A;
 }
 
-[data-testid="stMetric"] * {
-    color: #142044 !important;
+[data-testid="stMetricLabel"] p {
+    color: #34425E !important;
+    -webkit-text-fill-color: #34425E !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
 }
 
-/* ===== UPLOAD SECTION ===== */
-[data-testid="stFileUploader"] {
-    background: #E3E9FF !important;
-    padding: 16px;
-    border-radius: 16px;
-    border: 1px solid #A4B3E9;
+[data-testid="stMetricValue"] {
+    color: #2546A5 !important;
+    font-weight: 700 !important;
 }
 
-/* ===== BORDERED CARDS ===== */
-[data-testid="stVerticalBlockBorderWrapper"] {
-    border-radius: 16px !important;
+/* ANIMATIONS */
+
+@keyframes zoomIn {
+    from {
+        opacity: 0;
+        transform: scale(0.96) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
 }
 
-/* ===== SUCCESS MESSAGE ===== */
-[data-testid="stAlert"] {
-    border-radius: 12px;
+@keyframes fadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
-/* ===== DIVIDER ===== */
-hr {
-    border-color: #B99A43 !important;
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+/* Report headings */
+[data-testid="stMain"] h3 {
+    color: #2546A5 !important;
+    -webkit-text-fill-color: #2546A5 !important;
+    font-weight: 700 !important;
 }
 
+/* Report download buttons */
+[data-testid="stDownloadButton"] button {
+    background: #2546A5 !important;
+    border: 1px solid #2546A5 !important;
+    border-radius: 12px !important;
+}
+
+[data-testid="stDownloadButton"] button * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+[data-testid="stDownloadButton"] button:hover {
+    background: #172D68 !important;
+}
+
+/* Team Work panel spacing */
+.result-panel {
+    padding: 22px 26px !important;
+    margin-top: 10px !important;
+}
+
+/* Member name */
+.result-panel h2 {
+    font-size: 28px !important;
+    margin: 4px 0 8px !important;
+    line-height: 1.3 !important;
+}
+
+/* Work details */
+.result-panel p {
+    font-size: 18px !important;
+    line-height: 1.5 !important;
+    margin: 0 !important;
+    color: #26385C !important;
+}
+
+/* Section label */
+.result-panel .section-label {
+    font-size: 12px !important;
+    margin-bottom: 4px !important;
+}
 </style>
 """, unsafe_allow_html=True)
-# Load Whisper model
-@st.cache_resource
-def load_model():
-    return whisper.load_model("base")
 
 
-# Audio transcription
-def transcribe_audio(audio_file):
+# =========================
+# SESSION STATE
+# =========================
 
-    model = load_model()
+defaults = {
+    "members": [],
+    "result": None,
+    "transcript": "",
+    "page": "Meeting Input",
+    "revision": 0,
+    "completed": {}
+}
 
-    with tempfile.NamedTemporaryFile(
-        delete=False, suffix=".wav"
-    ) as temp:
-        temp.write(audio_file.getvalue())
-        temp_path = temp.name
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
 
-    try:
-        result = model.transcribe(temp_path)
-        return result["text"]
-
-    finally:
-        os.remove(temp_path)
-
-
-# Session state
-if "meeting_result" not in st.session_state:
-    st.session_state.meeting_result = None
-
-if "transcript" not in st.session_state:
-    st.session_state.transcript = ""
+s = st.session_state
 
 
-# Dashboard title
-st.title("🧠 Meeting Mind")
-st.caption("AI Meeting Action Assistant")
+# =========================
+# HELPER FUNCTIONS
+# =========================
+
+def safe_text(value):
+    if isinstance(value, (dict, list)):
+        value = json.dumps(
+            value,
+            indent=2,
+            ensure_ascii=False
+        )
+
+    return html.escape(str(value))
 
 
-# Sidebar
-st.sidebar.header("👥 Team Settings")
+def show_panel(title, content):
 
-if "team_members" not in st.session_state:
-    st.session_state.team_members = []
-
-with st.sidebar.form("add_member", clear_on_submit=True):
-
-    member_name = st.text_input("Enter Member Name")
-
-    add = st.form_submit_button("➕ Add Member")
-
-    if add:
-        name = member_name.strip().title()
-
-        if name:
-            if name.lower() not in [
-                m.lower() for m in st.session_state.team_members
-            ]:
-                st.session_state.team_members.append(name)
-            else:
-                st.warning("Member already exists!")
-
-st.sidebar.markdown("### Team Members")
-
-for i, name in enumerate(st.session_state.team_members):
-
-    col1, col2 = st.sidebar.columns([3, 2])
-
-    col1.write(f"👤 {name}")
-
-    if col2.button("Remove", key=f"delete_{i}"):
-        st.session_state.team_members.remove(name)
-        st.rerun()
-
-members = st.session_state.team_members.copy()
-
-# Input methods
-mode = st.radio(
-    "Select Meeting Input",
-    ["Paste Text", "Upload Audio", "Live Mic"],
-    horizontal=True
-)
-
-transcript = ""
-
-
-# Paste text
-if mode == "Paste Text":
-
-    transcript = st.text_area(
-        "Meeting Transcript",
-        height=250,
-        placeholder="Paste your meeting transcript here..."
+    st.markdown(
+        f"""
+        <div class="result-panel">
+            <div class="section-label">
+                MEETING INTELLIGENCE
+            </div>
+            <h2>{safe_text(title)}</h2>
+            <p>{safe_text(content)}</p>
+        </div>
+        """,
+        unsafe_allow_html=True
     )
 
 
-# Upload audio
-elif mode == "Upload Audio":
-
-    audio = st.file_uploader(
-        "Upload Meeting Audio",
-        type=["mp3", "wav", "m4a"]
-    )
-
-    if audio:
-
-        st.audio(audio)
-
-        if st.button("Transcribe Audio"):
-
-            with st.spinner("Transcribing audio..."):
-                st.session_state.transcript = (
-                    transcribe_audio(audio)
-                )
-
-        transcript = st.text_area(
-            "Transcribed Meeting",
-            value=st.session_state.transcript,
-            height=200
-        )
+def navigate(page):
+    s.page = page
+    st.rerun()
 
 
-# Live microphone
-elif mode == "Live Mic":
+# =========================
+# SIDEBAR
+# =========================
 
-    recording = st.audio_input("Record Meeting")
+with st.sidebar:
 
-    if recording:
-
-        if st.button("Transcribe Recording"):
-
-            with st.spinner("Processing recording..."):
-                st.session_state.transcript = (
-                    transcribe_audio(recording)
-                )
-
-        transcript = st.text_area(
-            "Recorded Transcript",
-            value=st.session_state.transcript,
-            height=200
-        )
-
-
-# Analyze meeting
-if st.button("Analyze Meeting", type="primary"):
-
-    if transcript.strip():
-
-        try:
-            with st.spinner("AI is analyzing the meeting..."):
-
-                result = extract_meeting_info(
-                    transcript, members
-                )
-
-                st.session_state.meeting_result = result
-
-            st.success("Meeting analyzed successfully!")
-
-        except Exception as e:
-            st.error(f"Analysis failed: {e}")
-
-    else:
-        st.warning("Please provide a meeting transcript.")
-
-
-# Display results
-if st.session_state.meeting_result:
-
-    data = st.session_state.meeting_result
-    tasks = data.get("action_items", [])
+    st.markdown("## Meeting Mind")
+    st.caption("AI WORKSPACE")
 
     st.divider()
 
-    # Dashboard metrics
-    col1, col2, col3, col4 = st.columns(4)
+    st.markdown("### Workspace")
 
-    col1.metric("Total Tasks", len(tasks))
-
-    col2.metric(
-        "High Priority",
-        sum(t.get("priority") == "High" for t in tasks)
-    )
-
-    col3.metric(
-        "Decisions",
-        len(data.get("decisions", []))
-    )
-
-    col4.metric(
-        "Questions",
-        len(data.get("questions", []))
-    )
-
-    tabs = st.tabs([
+    pages = [
+        "Meeting Input",
         "Summary",
-        "Tasks",
+        "Action Items",
         "Team Work",
         "Feedback",
         "Decisions",
         "Questions",
         "Recommendations",
-        "Report"
-    ])
+        "Reports"
+    ]
 
-    # Summary
-    with tabs[0]:
-        st.subheader("Meeting Summary")
-        st.write(data.get("summary", ""))
+    for page in pages:
 
-    # Tasks
-    with tabs[1]:
-        st.subheader("Action Items")
+        disabled = (
+            page != "Meeting Input"
+            and s.result is None
+        )
 
-        completed = 0
+        if st.button(
+            page,
+            key=f"nav_{page}",
+            use_container_width=True,
+            type=(
+                "primary"
+                if s.page == page
+                else "secondary"
+            ),
+            disabled=disabled
+        ):
+            navigate(page)
+
+    st.divider()
+
+    st.markdown("### Team Settings")
+
+    with st.form("add_member", clear_on_submit=True):
+
+        member_name = st.text_input(
+            "Member name",
+            placeholder="Enter name"
+        )
+
+        add_member = st.form_submit_button(
+            "Add Member",
+            use_container_width=True
+        )
+
+    if add_member and member_name.strip():
+
+        name = member_name.strip()
+
+        existing = [
+            item.casefold()
+            for item in s.members
+        ]
+
+        if name.casefold() not in existing:
+            s.members.append(name)
+        else:
+            st.warning("Member already exists.")
+
+    for i, name in enumerate(s.members.copy()):
+
+        col1, col2 = st.columns([4, 1])
+
+        col1.write(name)
+
+        if col2.button(
+            "×",
+            key=f"remove_{i}",
+            help="Remove member"
+        ):
+            s.members.remove(name)
+            st.rerun()
+
+    st.caption(
+        "Members can also be detected from the transcript."
+    )
+
+
+# =========================
+# WHISPER TRANSCRIPTION
+# =========================
+
+@st.cache_resource
+def load_whisper():
+
+    import whisper
+
+    return whisper.load_model("base")
+
+
+def transcribe_audio(audio):
+
+    suffix = Path(audio.name).suffix or ".wav"
+
+    with tempfile.NamedTemporaryFile(
+        delete=False,
+        suffix=suffix
+    ) as temp_file:
+
+        temp_file.write(audio.getvalue())
+        audio_path = temp_file.name
+
+    try:
+
+        model = load_whisper()
+
+        result = model.transcribe(
+            audio_path,
+            fp16=False
+        )
+
+        return result["text"]
+
+    finally:
+
+        if os.path.exists(audio_path):
+            os.remove(audio_path)
+
+
+# =========================
+# MEETING INPUT PAGE
+# =========================
+
+if s.page == "Meeting Input":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="eyebrow">
+            AI MEETING WORKSPACE
+        </div>
+        <h1>Meeting Mind</h1>
+        <p>
+            Transform meeting conversations into
+            actionable tasks, decisions and insights.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    with st.container(border=True):
+
+        st.subheader("Meeting Input")
+
+        st.caption(
+            "Choose how you want to provide your meeting."
+        )
+
+        mode = st.radio(
+            "Input Method",
+            [
+                "Paste Text",
+                "Upload Audio",
+                "Live Mic"
+            ],
+            horizontal=True
+        )
+
+        audio = None
+
+        if mode == "Upload Audio":
+
+            audio = st.file_uploader(
+                "Upload Meeting Audio",
+                type=[
+                    "wav",
+                    "mp3",
+                    "m4a",
+                    "ogg",
+                    "webm"
+                ]
+            )
+
+        elif mode == "Live Mic":
+
+            audio = st.audio_input(
+                "Record Meeting"
+            )
+
+        if audio is not None:
+
+            if st.button("Transcribe Audio"):
+
+                try:
+
+                    with st.spinner(
+                        "Converting audio into text..."
+                    ):
+
+                        s.transcript = transcribe_audio(
+                            audio
+                        )
+
+                    s["editor"] = s.transcript
+
+                    st.success(
+                        "Transcription completed."
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Transcription failed: {e}"
+                    )
+
+        transcript = st.text_area(
+            "Meeting Transcript",
+            value=s.transcript,
+            height=220,
+            placeholder=(
+                "Paste your meeting conversation here..."
+            ),
+            key="editor"
+        )
+
+        s.transcript = transcript
+
+        if st.button(
+            "Analyze Meeting",
+            type="primary",
+            use_container_width=True
+        ):
+
+            if not transcript.strip():
+
+                st.warning(
+                    "Please enter a meeting transcript."
+                )
+
+            else:
+
+                try:
+
+                    with st.spinner(
+                        "Analyzing meeting..."
+                    ):
+
+                        result = extract_meeting_info(
+                            transcript,
+                            s.members
+                        )
+
+                    if not isinstance(result, dict):
+                        raise ValueError(
+                            "Invalid analysis response."
+                        )
+
+                    s.result = result
+                    s.revision += 1
+                    s.completed = {}
+                    s.page = "Summary"
+
+                    st.rerun()
+
+                except Exception as e:
+
+                    st.error(
+                        f"Analysis failed: {e}"
+                    )
+
+
+# =========================
+# RESULTS WORKSPACE
+# =========================
+
+elif s.result is not None:
+
+    d = s.result
+
+    tasks = d.get("action_items") or []
+    decisions = d.get("decisions") or []
+    questions = d.get("questions") or []
+
+    st.markdown(
+        f"""
+        <div class="hero">
+            <div class="eyebrow">
+                MEETING RESULTS
+            </div>
+            <h1>{safe_text(s.page)}</h1>
+            <p>
+                AI-generated meeting intelligence
+                and team insights.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # =====================
+    # OVERVIEW METRICS
+    # =====================
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    high_priority = sum(
+        1 for task in tasks
+        if isinstance(task, dict)
+        and str(
+            task.get("priority", "")
+        ).lower() == "high"
+    )
+
+    c1.metric("Total Tasks", len(tasks))
+    c2.metric("High Priority", high_priority)
+    c3.metric("Decisions", len(decisions))
+    c4.metric("Questions", len(questions))
+
+    st.divider()
+
+    # =====================
+    # SUMMARY PAGE
+    # =====================
+
+    if s.page == "Summary":
+
+        show_panel(
+            "Meeting Summary",
+            d.get(
+                "summary",
+                "No summary available."
+            )
+        )
+
+    # =====================
+    # ACTION ITEMS PAGE
+    # =====================
+
+    elif s.page == "Action Items":
+
+        st.subheader("Task Management")
+
+        completed_count = 0
 
         for i, task in enumerate(tasks):
 
-            priority = task.get("priority", "Medium")
-
-            colors = {
-                "High": "🔴",
-                "Medium": "🟡",
-                "Low": "🟢"
-            }
-
-            color = colors.get(priority, "🟡")
+            if not isinstance(task, dict):
+                continue
 
             with st.container(border=True):
 
                 st.markdown(
-                    f"### {color} {task.get('task', '')}"
+                    f"### {task.get('task', 'Task')}"
                 )
 
-                st.write(f"**Owner:** {task.get('owner', '')}")
+                c1, c2, c3 = st.columns(3)
 
-                st.write(f"**Deadline:** {task.get('deadline', '')}")
-
-                st.write(f"**Priority:** {priority}")
-
-                st.write(
-                    f"**Reason:** {task.get('priority_reason', '')}"
+                c1.write(
+                    "**Owner**"
                 )
 
-                if st.checkbox(
+                c1.write(
+                    task.get("owner", "Unassigned")
+                )
+
+                c2.write(
+                    "**Deadline**"
+                )
+
+                c2.write(
+                    task.get("deadline", "Not specified")
+                )
+
+                c3.write(
+                    "**Priority**"
+                )
+
+                priority = str(
+                    task.get("priority", "Medium")
+                )
+
+                c3.write(priority)
+
+                reason = task.get("priority_reason")
+
+                if reason:
+                    st.caption(reason)
+
+                checked = st.checkbox(
                     "Mark as completed",
-                    key=f"task_{i}_{task.get('task', '')}"
-                ):
-                    completed += 1
+                    key=f"task_{s.revision}_{i}"
+                )
+
+                s.completed[i] = checked
+
+                if checked:
+                    completed_count += 1
 
         if tasks:
-            progress = completed / len(tasks)
+
+            progress = completed_count / len(tasks)
 
             st.progress(progress)
 
-            st.write(
-                f"Completed: {completed}/{len(tasks)}"
+            st.caption(
+                f"{completed_count} of "
+                f"{len(tasks)} tasks completed"
             )
 
-    # Individual member work
-    with tabs[2]:
+        else:
+            st.info("No action items found.")
 
-        st.subheader("Team Member Work")
+    # =====================
+    # TEAM WORK PAGE
+    # =====================
 
-        for name, items in data.get("member_work", {}).items():
+    elif s.page == "Team Work":
 
-            with st.expander(name):
+        st.subheader("Team Work Overview")
 
-                for item in items:
+        work = d.get("member_work") or {}
 
-                    st.write(
-                        f"**Work:** {item.get('detail', '')}"
-                    )
+        if isinstance(work, dict):
 
-                    st.write(
-                        f"**Deadline:** {item.get('deadline', '')}"
-                    )
+            for name, items in work.items():
 
+                with st.container(border=True):
+
+                    st.markdown(f"### {name}")
                     st.divider()
 
-    # Individual feedback
-    with tabs[3]:
+                    if isinstance(items, list):
 
-        st.subheader("Individual Member Feedback")
+                          for item in items:
 
-        for name, feedback in data.get("member_feedback", {}).items():
+                            if isinstance(item, dict):
 
-            with st.container(border=True):
+                                st.markdown(
+                                    f"**{item.get('detail', 'Task')}**"
+                            )
 
-                st.markdown(f"### {name}")
-                st.write(feedback)
+                                st.caption(
+                                    f"Deadline: {item.get('deadline', 'Not specified')}"
+                                )
 
-    # Decisions
-    with tabs[4]:
+                            else:
+                                st.write(str(item))
 
-        st.subheader("Team Decisions")
+                    else:
+                        st.write(str(items))
 
-        for decision in data.get("decisions", []):
-            st.success(decision)
+        else:
+            st.info("No team work available.")
+    
+    # =====================
+    # FEEDBACK PAGE
+    # =====================
 
-    # Pending questions
-    with tabs[5]:
+    elif s.page == "Feedback":
 
-        st.subheader("Pending Questions")
+        feedback = (
+            d.get("member_feedback") or {}
+        )
 
-        for question in data.get("questions", []):
-            st.warning(question)
+        if isinstance(feedback, dict):
 
-    # Recommendations
-    with tabs[6]:
+            for name, message in feedback.items():
 
-        st.subheader("AI Recommendations")
+                show_panel(name, message)
 
-        for rec in data.get("recommendations", []):
-            st.info(rec)
+        else:
 
-    # Download report
-    with tabs[7]:
+            show_panel("Team Feedback", feedback)
 
-        st.subheader("Meeting Report")
+        if not feedback:
+            st.info("No feedback available.")
 
-        report = "# Meeting Report\n\n"
+    # =====================
+    # OTHER RESULT PAGES
+    # =====================
 
-        report += "## Summary\n"
-        report += data.get("summary", "") + "\n\n"
+    elif s.page in [
+        "Decisions",
+        "Questions",
+        "Recommendations"
+    ]:
 
-        report += "## Action Items\n"
+        items = d.get(s.page.lower()) or []
 
-        for i, task in enumerate(tasks):
+        if not items:
 
-            key = f"task_{i}_{task.get('task', '')}"
-
-            status = (
-                "Completed"
-                if st.session_state.get(key, False)
-                else "Pending"
+            st.info(
+                f"No {s.page.lower()} found."
             )
 
-            report += (
-                f"\n- Task: {task.get('task', '')}\n"
-                f"  - Owner: {task.get('owner', '')}\n"
-                f"  - Deadline: {task.get('deadline', '')}\n"
-                f"  - Priority: {task.get('priority', '')}\n"
-                f"  - Reason: {task.get('priority_reason', '')}\n"
-                f"  - Status: {status}\n"
-            )
+        elif isinstance(items, list):
 
-        report += "\n## Individual Member Work\n"
+            for i, item in enumerate(items):
 
-        for name, items in data.get("member_work", {}).items():
-
-            report += f"\n### {name}\n"
-
-            for item in items:
-
-                report += (
-                    f"- Work: {item.get('detail', '')}\n"
-                    f"- Deadline: {item.get('deadline', '')}\n"
+                show_panel(
+                    f"{s.page} {i + 1}",
+                    item
                 )
 
-        report += "\n## Member Feedback\n"
+        else:
 
-        for name, msg in data.get("member_feedback", {}).items():
-            report += f"- {name}: {msg}\n"
+            show_panel(s.page, items)
 
-        report += "\n## Decisions\n"
+    # =====================
+    # REPORTS PAGE
+    # =====================
 
-        for item in data.get("decisions", []):
-            report += f"- {item}\n"
+    elif s.page == "Reports":
 
-        report += "\n## Pending Questions\n"
+        st.subheader("Export Meeting Report")
 
-        for item in data.get("questions", []):
-            report += f"- {item}\n"
-
-        report += "\n## Recommendations\n"
-
-        for item in data.get("recommendations", []):
-            report += f"- {item}\n"
-
-        st.markdown(report)
-
-        st.download_button(
-            "Download Report",
-            data=report,
-            file_name="meeting_report.md",
-            mime="text/markdown"
+        st.write(
+            "Download the complete meeting analysis."
         )
+
+        report = dict(d)
+
+        report["task_completion"] = {
+            "completed": sum(
+                bool(v)
+                for v in s.completed.values()
+            ),
+            "total": len(tasks)
+        }
+
+        with st.container(border=True):
+
+            st.markdown("### JSON Report")
+
+            st.download_button(
+                label="Download JSON",
+                data=json.dumps(
+                    report,
+                    indent=2,
+                    ensure_ascii=False
+                ),
+                file_name="meeting_report.json",
+                mime="application/json",
+                use_container_width=True
+            )
+
+        with st.container(border=True):
+
+            st.markdown("### Word Report")
+
+            try:
+
+                from docx import Document
+
+                document = Document()
+
+                document.add_heading(
+                    "Meeting Mind Report",
+                    0
+                )
+
+                for key, value in report.items():
+
+                    document.add_heading(
+                        key.replace("_", " ").title(),
+                        level=1
+                    )
+
+                    if isinstance(value, list):
+
+                        for item in value:
+
+                            if isinstance(item, dict):
+
+                                for k, v in item.items():
+
+                                    document.add_paragraph(
+                                        f"{k}: {v}"
+                                    )
+
+                                document.add_paragraph()
+
+                            else:
+
+                                document.add_paragraph(
+                                    str(item)
+                                )
+
+                    elif isinstance(value, dict):
+
+                        for name, item in value.items():
+
+                            document.add_paragraph(
+                                f"{name}: {item}"
+                            )
+
+                    else:
+
+                        document.add_paragraph(
+                            str(value)
+                        )
+
+                buffer = io.BytesIO()
+
+                document.save(buffer)
+
+                st.download_button(
+                    label="Download Word Report",
+                    data=buffer.getvalue(),
+                    file_name="meeting_report.docx",
+                    mime=(
+                        "application/vnd.openxmlformats-"
+                        "officedocument.wordprocessingml.document"
+                    ),
+                    use_container_width=True
+                )
+
+            except ImportError:
+
+                st.warning(
+                    "Install python-docx to enable Word export."
+                )
