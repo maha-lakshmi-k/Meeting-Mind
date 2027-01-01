@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+users.db
+*.mp3
+*.bak
+add_history.py

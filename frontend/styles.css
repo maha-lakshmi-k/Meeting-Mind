@@ -1,0 +1,364 @@
+:root {
+    --mm-paper: #f7f6f0;
+    --mm-surface: #fffefa;
+    --mm-ink: #1d3028;
+    --mm-muted: #53635a;
+    --mm-line: #dce2d7;
+    --mm-forest: #17372b;
+    --mm-accent: #24563e;
+    --mm-accent-hover: #1b4431;
+    --mm-sage: #e9f0e3;
+    --mm-lime: #d6e9ad;
+    --mm-serif: Georgia, "Times New Roman", serif;
+}
+
+/* Warm page background. Keep the working area quiet. */
+.stApp {
+    background:
+        radial-gradient(ellipse at 92% 0%, #e5ede1 0%, transparent 35%),
+        var(--mm-paper, #f7f6f0);
+}
+
+/* The grid adds texture behind the preview, not behind the headline. */
+.mm-intro.mm-executive {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(250px, 1fr);
+    align-items: center;
+    gap: clamp(1.25rem, 4vw, 3rem);
+    padding: clamp(1.5rem, 4vw, 3rem);
+    overflow: hidden;
+    background: linear-gradient(120deg, #122d23, #1b3c2e 68%, #2e5540);
+    box-shadow: 0 14px 30px rgba(23, 55, 43, .12);
+}
+
+.mm-executive::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 38%;
+    content: "";
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, .07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .07) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: linear-gradient(90deg, transparent, #000 45%);
+}
+
+.mm-executive h1 {
+    font-size: clamp(2rem, 4.5vw, 3.5rem);
+    line-height: 1.06;
+}
+
+.mm-brief-preview {
+    min-width: 0;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid #dce6d8;
+    border-radius: 13px;
+    background: #f9faf4;
+    color: #1d3028;
+}
+
+.mm-preview-label {
+    margin-bottom: .35rem;
+    color: #3e634d;
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .14em;
+}
+
+.mm-preview-title {
+    margin-bottom: .45rem;
+    font-family: var(--mm-serif, Georgia, serif);
+    font-size: 1.4rem;
+    line-height: 1.2;
+}
+
+.mm-preview-row {
+    display: grid;
+    gap: .2rem;
+    padding: .6rem 0;
+    border-top: 1px solid #dce6d8;
+}
+
+.mm-preview-row span,
+.mm-preview-meta {
+    color: #526459;
+    font-size: .75rem;
+}
+
+.mm-preview-row strong {
+    font-size: .88rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 760px) {
+    .mm-intro.mm-executive {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.25rem;
+    }
+
+    .mm-executive::before {
+        inset: 38% 0 0 0;
+    }
+
+    .mm-executive h1 br {
+        display: none;
+    }
+}
+
+.stApp {
+    background: var(--mm-paper);
+    color: var(--mm-ink);
+}
+
+[data-testid="stHeader"] {
+    background: transparent;
+}
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 1080px;
+    padding: 4rem 2rem 3rem;
+}
+
+/* Workspace navigation */
+[data-testid="stSidebar"] {
+    background: var(--mm-surface);
+    border-right: 1px solid var(--mm-line);
+}
+
+[data-testid="stSidebar"] h2 {
+    color: var(--mm-forest);
+    font-family: var(--mm-serif);
+    font-weight: 400;
+    letter-spacing: -.025em;
+}
+
+[data-testid="stSidebar"] .stButton button {
+    min-height: 40px;
+    justify-content: flex-start;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--mm-ink);
+}
+
+[data-testid="stSidebar"] .stButton button:hover {
+    background: #f0f3ec;
+    color: var(--mm-forest);
+}
+
+[data-testid="stSidebar"] .stButton button[kind="primary"] {
+    border-color: #d5e3ce;
+    background: var(--mm-sage);
+    color: var(--mm-accent);
+    font-weight: 650;
+}
+
+/* New meeting header */
+.mm-intro {
+    padding: clamp(1.75rem, 5vw, 3.25rem);
+    margin-bottom: 1.4rem;
+    border-radius: 20px;
+    background:
+        radial-gradient(
+            ellipse at 96% 0%,
+            #315b43 0%,
+            transparent 58%
+        ),
+        var(--mm-forest);
+    color: var(--mm-surface);
+}
+
+.mm-intro .mm-kicker {
+    color: var(--mm-lime);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .16em;
+}
+
+.mm-intro h1 {
+    margin: .5rem 0 .65rem;
+    padding: 0;
+    color: var(--mm-surface);
+    font-family: var(--mm-serif);
+    font-size: clamp(2.55rem, 6vw, 4.25rem);
+    font-weight: 400;
+    line-height: 1.04;
+    letter-spacing: -.045em;
+}
+
+.mm-intro p {
+    max-width: 49ch;
+    margin: 0;
+    color: #e1ebdf;
+    font-size: 1rem;
+    line-height: 1.65;
+}
+
+/* Input card and fields */
+.st-key-meeting_input_card {
+    border-radius: 16px;
+    background: var(--mm-surface);
+}
+
+.st-key-meeting_input_card h3 {
+    color: var(--mm-ink);
+    font-size: 1.15rem;
+    letter-spacing: -.02em;
+}
+
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p {
+    color: var(--mm-ink);
+    font-weight: 600;
+}
+
+[data-testid="stCaptionContainer"] p {
+    color: var(--mm-muted);
+    line-height: 1.55;
+}
+
+[data-testid="stTextArea"] textarea,
+[data-testid="stTextInput"] input {
+    background: var(--mm-surface);
+    color: var(--mm-ink);
+    caret-color: var(--mm-accent);
+}
+
+[data-testid="stTextArea"] textarea::placeholder,
+[data-testid="stTextInput"] input::placeholder {
+    color: #657368;
+}
+
+[data-testid="stFileUploaderDropzone"] {
+    border: 1px dashed #a8b8a8;
+    border-radius: 12px;
+    background: #f1f5ee;
+}
+
+/* Actions and keyboard focus */
+[data-testid="stMain"] button[kind="primary"]:not(:disabled) {
+    min-height: 44px;
+    border: 1px solid var(--mm-accent);
+    border-radius: 10px;
+    background: var(--mm-accent);
+    color: #fff;
+    font-weight: 650;
+}
+
+[data-testid="stMain"] button[kind="primary"]:not(:disabled):hover {
+    border-color: var(--mm-accent-hover);
+    background: var(--mm-accent-hover);
+}
+
+.stApp :is(button, input, textarea):focus-visible {
+    outline: 2px solid var(--mm-accent);
+    outline-offset: 3px;
+}
+
+/* Results and dashboard */
+:is(.hero, .result-panel, .metric-card, .completion-card, .priority-card) {
+    padding: 1.25rem;
+    border: 1px solid var(--mm-line);
+    border-radius: 14px;
+    background: var(--mm-surface);
+    box-shadow: none;
+}
+
+.result-panel {
+    margin-bottom: .75rem;
+}
+
+.result-panel p {
+    margin: .5rem 0 0;
+    color: var(--mm-ink);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.dash-heading {
+    color: var(--mm-forest);
+    font-family: var(--mm-serif);
+    font-size: clamp(2rem, 4vw, 2.9rem);
+    font-weight: 400;
+    letter-spacing: -.035em;
+}
+
+:is(.dash-caption, .metric-label, .completion-title, .completion-caption) {
+    color: var(--mm-muted);
+}
+
+.dash-caption {
+    margin: .25rem 0 1.25rem;
+}
+
+:is(.metric-value, .completion-number) {
+    margin-top: .25rem;
+    color: var(--mm-forest);
+    font-size: 2rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.section-heading {
+    margin: 1.5rem 0 .75rem;
+    color: var(--mm-ink);
+    font-size: 1.2rem;
+    font-weight: 650;
+}
+
+.completion-track {
+    height: 10px;
+    margin: .9rem 0 .6rem;
+    overflow: hidden;
+    border-radius: 99px;
+    background: var(--mm-sage);
+}
+
+.completion-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--mm-accent);
+}
+
+.priority-card {
+    margin-bottom: .75rem;
+}
+
+.donut {
+    display: grid;
+    place-items: center;
+    width: min(100%, 240px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+
+.donut-center {
+    display: grid;
+    place-content: center;
+    width: 70%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--mm-surface);
+    color: var(--mm-forest);
+    text-align: center;
+}
+
+@media (max-width: 640px) {
+    [data-testid="stMainBlockContainer"] {
+        padding: 3rem 1rem 2rem;
+    }
+
+    .mm-intro {
+        border-radius: 16px;
+    }
+
+    [data-testid="stRadio"] [role="radiogroup"] {
+        flex-wrap: wrap;
+        row-gap: .4rem;
+    }
+}
+.track { height: 8px; margin-bottom: 12px; background: var(--mm-sage); border-radius: 8px; overflow: hidden; }
+.track div { height: 100%; background: var(--mm-accent); }

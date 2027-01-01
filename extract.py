@@ -1,93 +1,53 @@
-import os
+
 import json
-from groq import Groq
+import os
+from functools import lru_cache
+ 
 from dotenv import load_dotenv
-
+from groq import Groq
+ 
 load_dotenv()
-
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-
-
-def extract_meeting_info(transcript, members=None):
-
-    prompt = f"""
-    You are an AI Meeting Assistant.
-
-    Analyze the following meeting transcript.
-
-    Team members: {members or "Auto-detect"}
-
-    Extract:
-    - Meeting summary
-    - Action items
-    - Task owners
-    - Deadlines
-    - Task priorities
-    - Priority reasons
-    - Decisions
-    - Pending questions
-    - Individual member work
-    - Individual member feedback
-    - AI recommendations
-
-    Priority levels:
-    - High: Urgent or critical tasks
-    - Medium: Important but not urgent
-    - Low: Tasks with no immediate urgency
-
-    Return only valid JSON in this format:
-
-    {{
-        "summary": "",
-        "action_items": [
-            {{
-                "task": "",
-                "owner": "",
-                "deadline": "",
-                "priority": "",
-                "priority_reason": ""
-            }}
-        ],
-        "decisions": [],
-        "questions": [],
-        "member_work": {{
-            "Member Name": [
-                {{
-                    "detail": "",
-                    "deadline": "",
-                    "is_task": true
-                }}
-            ]
-        }},
-        "member_feedback": {{
-            "Member Name": ""
-        }},
-        "recommendations": []
-    }}
-
-    Rules:
-    - Do not invent tasks, names or deadlines.
-    - Use "Not specified" for missing information.
-    - Assign priority based on meeting context.
-    - Priority must be High, Medium or Low.
-    - Provide constructive feedback for each member.
-    - Do not assume performance without evidence.
-    - Generate useful recommendations.
-    - Return JSON only.
-
-    Transcript:
-    {transcript}
-    """
-
+ 
+SYSTEM_PROMPT = """You are an AI Meeting Assistant. Analyze the transcript and return only JSON:
+{"summary": "",
+ "action_items": [{"task": "", "owner": "", "deadline": "", "priority": "", "priority_reason": ""}],
+ "decisions": [],
+ "questions": [],
+ "member_work": {"Member Name": [{"detail": "", "deadline": "", "is_task": true}]},
+ "member_feedback": {"Member Name": ""},
+ "recommendations": []}
+ 
+Priority rules (apply in order, use only the transcript):
+1. High: said to be urgent, critical, ASAP or a blocker, or due today or tomorrow.
+2. Low: said to be optional, later or no rush, or has no deadline.
+3. Medium: every other task.
+ 
+Other rules:
+- Do not invent tasks, names or deadlines. Use "Not specified" if missing.
+- priority_reason must name the rule that applied.
+- Feedback must be constructive and based only on evidence in the transcript."""
+ 
+ 
+@lru_cache(maxsize=32)
+def _analyze(transcript: str, members: tuple) -> str:
     response = client.chat.completions.create(
         model="openai/gpt-oss-120b",
         messages=[
-            {"role": "user", "content": prompt}
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": f"Team members: {', '.join(members) or 'Auto-detect'}\n\n"
+                           f"Transcript:\n{transcript}",
+            },
         ],
-        temperature=0.2,
-        response_format={"type": "json_object"}
+        temperature=0,
+        seed=42,
+        response_format={"type": "json_object"},
     )
-
-    return json.loads(
-        response.choices[0].message.content
-    )
+    return response.choices[0].message.content
+ 
+ 
+def extract_meeting_info(transcript, members=None):
+    return json.loads(_analyze(transcript.strip(), tuple(members or ())))
+ 
