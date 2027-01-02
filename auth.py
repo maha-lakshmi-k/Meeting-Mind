@@ -1,22 +1,16 @@
 import hashlib
 import hmac
 import os
-import sqlite3
 from contextlib import closing
-from pathlib import Path
 
 import streamlit as st
 
-DB_PATH = Path(__file__).parent / "users.db"
+from db import IntegrityError, connect
+
 
 
 def _connect():
-    db = sqlite3.connect(DB_PATH)
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS users "
-        "(username TEXT PRIMARY KEY, salt BLOB, password_hash BLOB)"
-    )
-    return db
+    return connect("users", "username TEXT PRIMARY KEY, salt BLOB, password_hash BLOB")
 
 
 def _hash(password, salt):
@@ -32,7 +26,7 @@ def _sign_up(username, password):
                 (username, salt, _hash(password, salt)),
             )
         return True
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return False
 
 
@@ -42,7 +36,7 @@ def _sign_in(username, password):
             "SELECT salt, password_hash FROM users WHERE username = ?",
             (username,),
         ).fetchone()
-    return bool(row) and hmac.compare_digest(_hash(password, row[0]), row[1])
+    return bool(row) and hmac.compare_digest(_hash(password, bytes(row[0])), bytes(row[1]))
 
 
 LOGIN_CSS = """

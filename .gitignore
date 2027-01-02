@@ -6,4 +6,8 @@ venv/
 users.db
 *.mp3
 *.bak
+*.mp4
+*.mov
+*.mkv
 add_history.py
+secrets.toml

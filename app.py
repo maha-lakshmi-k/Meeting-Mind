@@ -209,7 +209,7 @@ def render_meeting_input():
         if mode == "Upload audio":
             audio = st.file_uploader(
                 "Meeting audio",
-                type=["wav", "mp3", "m4a", "ogg", "webm"],
+               type=["wav", "mp3", "m4a", "ogg", "webm", "mp4", "mov", "mkv"],
                 key="meeting_upload",
                 on_change=reset_audio_review,
             )
